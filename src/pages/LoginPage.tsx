@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Lock, ShieldCheck } from 'lucide-react';
 import { PublicHeader } from '../layouts/PublicHeader';
@@ -15,7 +15,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // First-Run Admin Claim state
+  // First-Run Admin Claim state (auto-expanded when no admin exists yet)
   const [showAdminClaim, setShowAdminClaim] = useState(false);
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
@@ -23,6 +23,12 @@ export function LoginPage() {
   const [adminPasscode, setAdminPasscode] = useState('');
   const [claimLoading, setClaimLoading] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (adminStatus && !adminStatus.hasAdmin) {
+      setShowAdminClaim(true);
+    }
+  }, [adminStatus]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

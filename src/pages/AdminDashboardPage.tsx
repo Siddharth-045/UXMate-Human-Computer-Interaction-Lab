@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ShieldAlert, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
 import { AppShell } from '../layouts/AppShell';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -16,10 +16,14 @@ import type {
 type AdminTab = 'users' | 'tests' | 'evaluations' | 'sus' | 'feedback';
 
 export function AdminDashboardPage() {
-  const { user } = useAuth();
+  const { user, adminStatus, claimAdmin } = useAuth();
   const { notify } = useToast();
 
   const [tab, setTab] = useState<AdminTab>('users');
+  const [claimPassword, setClaimPassword] = useState('');
+  const [claimPasscode, setClaimPasscode] = useState('');
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
   const [overview, setOverview] = useState<{
     usersCount: number;
     testsCount: number;
@@ -63,18 +67,113 @@ export function AdminDashboardPage() {
     void loadAll();
   }, [user]);
 
+  const handleElevateCurrentAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setClaimError(null);
+    if (!claimPassword) {
+      setClaimError('Please confirm your account password.');
+      return;
+    }
+    setClaiming(true);
+    try {
+      await claimAdmin({
+        name: user.name,
+        email: user.email,
+        password: claimPassword,
+        passcode: claimPasscode || undefined,
+      });
+      notify('Administrator privileges activated.', 'success');
+    } catch (err) {
+      setClaimError(err instanceof Error ? err.message : 'Unable to activate administrator access.');
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   if (user?.role !== 'admin') {
+    const canClaim = !adminStatus?.hasAdmin || adminStatus?.envPasscodeConfigured;
     return (
       <AppShell title="Admin Dashboard">
-        <div className="max-w-lg rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-6 flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-rose-700 dark:text-rose-400 shrink-0 mt-0.5" />
-          <div>
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">Administrator Access Required</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-              Your current role is <strong className="capitalize">{user?.role}</strong>. Only administrator accounts can
-              view system-wide user rosters and moderate feedback.
-            </p>
+        <div className="max-w-lg space-y-6">
+          <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-6 flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-rose-700 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                Administrator Access Required
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+                Your current role is <strong className="capitalize">{user?.role}</strong>. Only administrator accounts
+                can view system-wide user rosters and moderate feedback.
+              </p>
+            </div>
           </div>
+
+          {canClaim && user && (
+            <form
+              onSubmit={handleElevateCurrentAccount}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-blue-700 dark:text-blue-400" />
+                <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                  {adminStatus?.hasAdmin ? 'Elevate Account to Administrator' : 'Claim Initial Administrator Access'}
+                </h3>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                {adminStatus?.envPasscodeConfigured
+                  ? 'Confirm your password and enter the server ADMIN_PASSCODE to unlock administrator access.'
+                  : 'No administrator account exists yet. Confirm your account password to claim the initial administrator role; this option locks automatically afterward.'}
+              </p>
+
+              {claimError && (
+                <div
+                  role="alert"
+                  className="rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 p-2.5 text-xs text-rose-800 dark:text-rose-200"
+                >
+                  {claimError}
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="elevate-pass" className="block text-xs font-medium mb-1">
+                  Confirm Password for {user.email}
+                </label>
+                <input
+                  id="elevate-pass"
+                  type="password"
+                  required
+                  value={claimPassword}
+                  onChange={(e) => setClaimPassword(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                />
+              </div>
+
+              {adminStatus?.envPasscodeConfigured && (
+                <div>
+                  <label htmlFor="elevate-passcode" className="block text-xs font-medium mb-1">
+                    Server Admin Passcode
+                  </label>
+                  <input
+                    id="elevate-passcode"
+                    type="password"
+                    required
+                    value={claimPasscode}
+                    onChange={(e) => setClaimPasscode(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={claiming}
+                className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+              >
+                {claiming ? 'Activating...' : 'Claim Administrator Role'}
+              </button>
+            </form>
+          )}
         </div>
       </AppShell>
     );
