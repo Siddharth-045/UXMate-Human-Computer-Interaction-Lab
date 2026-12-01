@@ -1,0 +1,8 @@
+{
+  "name": "UXMate – Human Computer Interaction Lab",
+  "description": "Interactive HCI research, usability testing, System Usability Scale (SUS), accessibility auditing, and analytics platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
